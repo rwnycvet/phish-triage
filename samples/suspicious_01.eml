@@ -1,7 +1,7 @@
 Return-Path: <bounce-9f2a@mail-relay-07.example.net>
 Received: from mail-relay-07.example.net (mail-relay-07.example.net [198.51.100.47])
 	by mx.recipient.example.com with ESMTP id 4bXk2p9Qz3
-	for <ricwatsonjr@recipient.example.com>; Thu, 25 Sep 2026 19:14:02 -0400 (EDT)
+	for <analyst@recipient.example.com>; Thu, 25 Sep 2026 19:14:02 -0400 (EDT)
 Received: from unknown (HELO acmebank.example.com) (203.0.113.201)
 	by mail-relay-07.example.net with SMTP; Thu, 25 Sep 2026 19:13:58 -0400
 Authentication-Results: mx.recipient.example.com;
@@ -10,7 +10,7 @@ Authentication-Results: mx.recipient.example.com;
 	dmarc=fail action=quarantine header.from=acmebank.example.com
 From: "Acme Bank Security Team" <security-alert@acmeb4nk-verify.example.net>
 Reply-To: <acmebank.recovery.dept@webmail-provider.example.org>
-To: <ricwatsonjr@recipient.example.com>
+To: <analyst@recipient.example.com>
 Subject: URGENT: Unusual sign-in detected - account will be suspended in 24 hours
 Date: Thu, 25 Sep 2026 19:13:55 -0400
 Message-ID: <7f3a9c2e1b4d@acmeb4nk-verify.example.net>
