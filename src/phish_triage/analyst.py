@@ -4,12 +4,40 @@ import json
 import os
 import sys
 
+import anthropic
 from dotenv import load_dotenv
-from groq import APIError, Groq
 
 from phish_triage.parser import parse_email
 
-MODEL = "openai/gpt-oss-120b"
+load_dotenv()
+
+# Override with PHISH_TRIAGE_MODEL in .env, e.g. claude-haiku-5-5 to cut cost.
+MODEL = os.environ.get("PHISH_TRIAGE_MODEL", "claude-sonnet-5-5")
+
+# The API enforces this shape, so the model cannot return a missing key,
+# an extra key, or a verdict outside the three allowed values.
+VERDICT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "verdict": {"type": "string", "enum": ["phishing", "suspicious", "legitimate"]},
+        "severity": {"type": "string", "enum": ["low", "medium", "high", "critical"]},
+        "confidence": {"type": "number"},
+        "key_indicators": {"type": "array", "items": {"type": "string"}},
+        "benign_explanation": {"type": "string"},
+        "reasoning": {"type": "string"},
+        "recommended_action": {"type": "string"},
+    },
+    "required": [
+        "verdict",
+        "severity",
+        "confidence",
+        "key_indicators",
+        "benign_explanation",
+        "reasoning",
+        "recommended_action",
+    ],
+    "additionalProperties": False,
+}
 
 SYSTEM_PROMPT = """You are a Tier-1 SOC analyst triaging a reported email.
 
@@ -61,23 +89,28 @@ class AnalysisError(RuntimeError):
 
 def analyze(facts: dict) -> dict:
     """Ask the model for a triage verdict on the parsed facts."""
-    load_dotenv()
-    client = Groq(api_key=os.environ["GROQ_API_KEY"])
+    client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
     try:
-        response = client.chat.completions.create(
+        response = client.messages.create(
             model=MODEL,
-            temperature=0.1,
-            response_format={"type": "json_object"},
+            max_tokens=1024,
+            system=SYSTEM_PROMPT,
             messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": json.dumps(facts, indent=2)},
             ],
+            output_config={
+                "format": {"type": "json_schema", "schema": VERDICT_SCHEMA}
+            },
         )
-    except APIError as exc:
-        raise AnalysisError(f"Groq API call failed: {exc}") from exc
+    except anthropic.APIError as exc:
+        raise AnalysisError(f"Claude API call failed: {exc}") from exc
 
-    raw = response.choices[0].message.content
+    # A refusal or a cut-off answer may not match the schema, so stop here.
+    if response.stop_reason in ("refusal", "max_tokens"):
+        raise AnalysisError(f"model stopped early: stop_reason={response.stop_reason}")
+
+    raw = next(block.text for block in response.content if block.type == "text")
 
     try:
         return json.loads(raw)
